@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quantum Calculator | Responsive Design</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        #particle-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .calculator-container {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+        }
+
+        .calculator {
+            background: rgba(13, 18, 31, 0.85);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            width: 100%;
+            max-width: 400px;
+            max-height: 96vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .display {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            text-align: right;
+            min-height: 100px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.5);
+            flex-shrink: 0;
+        }
+
+        .previous-operand {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 1rem;
+            min-height: 1.2rem;
+            margin-bottom: 5px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .current-operand {
+            font-size: 2rem;
+            font-weight: 300;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-gap: 10px;
+            flex-grow: 1;
+        }
+
+        .key {
+            background: rgba(25, 35, 55, 0.7);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 1.2rem;
+            cursor: pointer;
+            outline: none;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3);
+            aspect-ratio: 1/1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .key::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, rgba(255,255,255,0.1), transparent);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .key:hover {
+            background: rgba(40, 55, 85, 0.9);
+            transform: translateY(-2px);
+        }
+
+        .key:hover::before {
+            opacity: 1;
+        }
+
+        .key:active {
+            transform: translateY(1px);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+
+        .operator {
+            background: rgba(60, 100, 180, 0.7);
+        }
+
+        .operator:hover {
+            background: rgba(80, 120, 220, 0.9);
+        }
+
+        .equals {
+            background: linear-gradient(45deg, #ff6b6b, #ff8e53);
+            grid-column: span 1;
+            aspect-ratio: unset;
+        }
+
+        .equals:hover {
+            background: linear-gradient(45deg, #ff8e53, #ff6b6b);
+        }
+
+        .clear, .delete {
+            background: rgba(180, 60, 60, 0.7);
+        }
+
+        .clear:hover, .delete:hover {
+            background: rgba(220, 80, 80, 0.9);
+        }
+
+        .title {
+            text-align: center;
+            margin-bottom: 15px;
+            font-size: 1.8rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            text-shadow: 0 0 10px rgba(100, 150, 255, 0.5);
+        }
+
+        .history-btn {
+            background: rgba(70, 130, 180, 0.7);
+            grid-column: span 2;
+            aspect-ratio: unset;
+        }
+
+        .history-panel {
+            position: fixed;
+            top: 0;
+            right: -300px;
+            width: 300px;
+            height: 100vh;
+            background: rgba(13, 18, 31, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            box-shadow: -5px 0 15px rgba(0, 0, 0, 0.3);
+            transition: transform 0.4s ease;
+            z-index: 3;
+            overflow-y: auto;
+        }
+
+        .history-panel.active {
+            transform: translateX(-300px);
+        }
+
+        .history-panel h3 {
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 1.3rem;
+        }
+
+        .history-item {
+            padding: 10px;
+            margin-bottom: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+
+        .close-history {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(180, 60, 60, 0.7);
+            border: none;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 480px) {
+            .calculator {
+                padding: 15px;
+                max-height: 95vh;
+            }
+            
+            .display {
+                min-height: 60px;
+                padding: 5px;
+            }
+            
+            .current-operand {
+                font-size: 1.7rem;
+            }
+            
+            .previous-operand {
+                font-size: 0.9rem;
+            }
+            
+            .key {
+                font-size: 0.7rem;
+                border-radius: 8px;
+            }
+            
+            .title {
+                font-size: 1.5rem;
+                margin-bottom: 10px;
+            }
+            
+            .history-panel {
+                width: 85%;
+                right: -85%;
+            }
+            
+            .history-panel.active {
+                transform: translateX(-85%);
+            }
+        }
+
+        @media (max-height: 600px) {
+            .calculator {
+                max-height: 95vh;
+                padding: 10px;
+            }
+            
+            .display {
+                min-height: 70px;
+                padding: 10px;
+                margin-bottom: 10px;
+            }
+            
+            .current-operand {
+                font-size: 1.5rem;
+            }
+            
+            .key {
+                font-size: 0.6rem;
+            }
+            
+            .title {
+                font-size: 1.3rem;
+                margin-bottom: 8px;
+            }
+        }
+
+        @media (max-width: 350px) {
+            .key {
+                font-size: 0.9rem;
+            }
+            
+            .current-operand {
+                font-size: 1.3rem;
+            }
+            
+            .title {
+                font-size: 1.2rem;
+            }
+        }
+
+        /* Orientation specific adjustments */
+        @media (max-height: 500px) and (orientation: landscape) {
+            .calculator-container {
+                padding: 5px;
+            }
+            
+            .calculator {
+                flex-direction: row;
+                max-width: 95%;
+                max-height: 95vh;
+                gap: 10px;
+            }
+            
+            .display {
+                flex: 1;
+                margin-bottom: 0;
+            }
+            
+            .keypad {
+                flex: 2;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="particle-canvas"></canvas>
+    
+    <div class="calculator-container h-auto">
+       
+        
+        <div class="calculator">
+            <div class="display">
+                <div class="previous-operand"></div>
+                <div class="current-operand">0</div>
+            </div>
+            
+            <div class="keypad">
+                <button class="key clear">AC</button>
+                <button class="key delete">DEL</button>
+                <button class="key history-btn">HISTORY</button>
+                <button class="key operator">÷</button>
+                
+                <button class="key">7</button>
+                <button class="key">8</button>
+                <button class="key">9</button>
+                <button class="key operator">×</button>
+                
+                <button class="key">4</button>
+                <button class="key">5</button>
+                <button class="key">6</button>
+                <button class="key operator">-</button>
+                
+                <button class="key">1</button>
+                <button class="key">2</button>
+                <button class="key">3</button>
+                <button class="key operator">+</button>
+                
+                <button class="key">0</button>
+                <button class="key">.</button>
+                <button class="key equals">=</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="history-panel">
+        <button class="close-history">×</button>
+        <h3>Calculation History</h3>
+        <div class="history-list"></div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const currentOperandEl = document.querySelector('.current-operand');
+        const previousOperandEl = document.querySelector('.previous-operand');
+        const keys = document.querySelectorAll('.key');
+        const clearBtn = document.querySelector('.clear');
+        const deleteBtn = document.querySelector('.delete');
+        const equalsBtn = document.querySelector('.equals');
+        const operators = document.querySelectorAll('.operator');
+        const historyPanel = document.querySelector('.history-panel');
+        const historyBtn = document.querySelector('.history-btn');
+        const closeHistoryBtn = document.querySelector('.close-history');
+        const historyList = document.querySelector('.history-list');
+
+        // Calculator state
+        let currentOperand = '0';
+        let previousOperand = '';
+        let operation = undefined;
+        let calculationHistory = [];
+
+        // Initialize Three.js particle background
+        function initParticleBackground() {
+            const canvas = document.getElementById('particle-canvas');
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer({ canvas, alpha: true });
+            
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            
+            // Create particles
+            const particlesGeometry = new THREE.BufferGeometry();
+            const particlesCount = 1500;
+            
+            const posArray = new Float32Array(particlesCount * 3);
+            const colorArray = new Float32Array(particlesCount * 3);
+            
+            for (let i = 0; i < particlesCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 20;
+                colorArray[i] = Math.random();
+            }
+            
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            particlesGeometry.setAttribute('color', new THREE.BufferAttribute(colorArray, 3));
+            
+            const particlesMaterial = new THREE.PointsMaterial({
+                size: 0.05,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.8
+            });
+            
+            const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+            scene.add(particlesMesh);
+            
+            camera.position.z = 2;
+            
+            // Animation
+            function animate() {
+                requestAnimationFrame(animate);
+                
+                particlesMesh.rotation.x += 0.0005;
+                particlesMesh.rotation.y += 0.001;
+                
+                renderer.render(scene, camera);
+            }
+            
+            animate();
+            
+            // Handle window resize
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        // Update display
+        function updateDisplay() {
+            currentOperandEl.textContent = currentOperand;
+            previousOperandEl.textContent = previousOperand;
+            
+            // Animate display update
+            gsap.fromTo(currentOperandEl, 
+                { scale: 0.95, opacity: 0.7 }, 
+                { scale: 1, opacity: 1, duration: 0.2 }
+            );
+        }
+
+        // Add digit to current operand
+        function addDigit(digit) {
+            if (digit === '.' && currentOperand.includes('.')) return;
+            if (currentOperand === '0' && digit !== '.') {
+                currentOperand = digit;
+            } else {
+                currentOperand += digit;
+            }
+        }
+
+        // Handle operations
+        function chooseOperation(op) {
+            if (currentOperand === '') return;
+            if (previousOperand !== '') {
+                calculate();
+            }
+            
+            operation = op;
+            previousOperand = `${currentOperand} ${getOperationSymbol(op)}`;
+            currentOperand = '';
+        }
+
+        // Perform calculation
+        function calculate() {
+            let computation;
+            const prev = parseFloat(previousOperand);
+            const current = parseFloat(currentOperand);
+            
+            if (isNaN(prev) || isNaN(current)) return;
+            
+            switch (operation) {
+                case '+':
+                    computation = prev + current;
+                    break;
+                case '-':
+                    computation = prev - current;
+                    break;
+                case '×':
+                    computation = prev * current;
+                    break;
+                case '÷':
+                    if (current === 0) {
+                        computation = 'Error';
+                    } else {
+                        computation = prev / current;
+                    }
+                    break;
+                default:
+                    return;
+            }
+            
+            // Add to history
+            if (computation !== 'Error') {
+                addToHistory(`${prev} ${getOperationSymbol(operation)} ${current} = ${computation}`);
+            } else {
+                addToHistory(`${prev} ${getOperationSymbol(operation)} ${current} = ${computation}`);
+            }
+            
+            currentOperand = computation.toString();
+            operation = undefined;
+            previousOperand = '';
+            
+            // Animate equals button
+            gsap.fromTo(equalsBtn, 
+                { backgroundColor: "#ff8e53", scale: 1 }, 
+                { backgroundColor: "#ff6b6b", scale: 1.1, duration: 0.1, yoyo: true, repeat: 1 }
+            );
+        }
+
+        // Get operation symbol for display
+        function getOperationSymbol(op) {
+            switch (op) {
+                case '+': return '+';
+                case '-': return '-';
+                case '×': return '×';
+                case '÷': return '÷';
+                default: return '';
+            }
+        }
+
+        // Clear calculator
+        function clear() {
+            currentOperand = '0';
+            previousOperand = '';
+            operation = undefined;
+            
+            // Animate clear button
+            gsap.fromTo(clearBtn, 
+                { scale: 1 }, 
+                { scale: 0.9, duration: 0.1, yoyo: true, repeat: 1 }
+            );
+        }
+
+        // Delete last digit
+        function deleteDigit() {
+            currentOperand = currentOperand.toString().slice(0, -1);
+            if (currentOperand === '') {
+                currentOperand = '0';
+            }
+            
+            // Animate delete button
+            gsap.fromTo(deleteBtn, 
+                { x: 0 }, 
+                { x: 5, duration: 0.1, yoyo: true, repeat: 2 }
+            );
+        }
+
+        // Add calculation to history
+        function addToHistory(calculation) {
+            calculationHistory.unshift(calculation);
+            if (calculationHistory.length > 10) {
+                calculationHistory.pop();
+            }
+            updateHistoryDisplay();
+        }
+
+        // Update history display
+        function updateHistoryDisplay() {
+            historyList.innerHTML = '';
+            calculationHistory.forEach(item => {
+                const historyItem = document.createElement('div');
+                historyItem.classList.add('history-item');
+                historyItem.textContent = item;
+                historyList.appendChild(historyItem);
+                
+                // Animate history item entry
+                gsap.fromTo(historyItem, 
+                    { opacity: 0, y: 20 }, 
+                    { opacity: 1, y: 0, duration: 0.3 }
+                );
+            });
+        }
+
+        // Animate button press
+        function animateButtonPress(button) {
+            gsap.fromTo(button, 
+                { scale: 1 }, 
+                { scale: 0.9, duration: 0.1, yoyo: true, repeat: 1 }
+            );
+        }
+
+        // Initialize calculator
+        function init() {
+            // Set up event listeners
+            keys.forEach(key => {
+                key.addEventListener('click', () => {
+                    animateButtonPress(key);
+                    
+                    if (key.classList.contains('operator')) {
+                        chooseOperation(key.textContent);
+                    } else if (key.classList.contains('equals')) {
+                        calculate();
+                    } else if (key.classList.contains('clear')) {
+                        clear();
+                    } else if (key.classList.contains('delete')) {
+                        deleteDigit();
+                    } else {
+                        if (currentOperand === '0' && key.textContent !== '.') {
+                            currentOperand = '';
+                        }
+                        addDigit(key.textContent);
+                    }
+                    
+                    updateDisplay();
+                });
+            });
+            
+            // History panel toggle
+            historyBtn.addEventListener('click', () => {
+                historyPanel.classList.toggle('active');
+            });
+            
+            closeHistoryBtn.addEventListener('click', () => {
+                historyPanel.classList.remove('active');
+            });
+            
+            // Initialize particle background
+            initParticleBackground();
+            
+            // Initial display update
+            updateDisplay();
+            
+            // Intro animation
+            gsap.from('.calculator', {
+                duration: 1,
+                y: 30,
+                opacity: 0,
+                ease: "power3.out"
+            });
+            
+            gsap.from('.title', {
+                duration: 1,
+                y: -20,
+                opacity: 0,
+                delay: 0.2,
+                ease: "back.out(1.7)"
+            });
+            
+            // Floating animation for calculator
+            gsap.to('.calculator', {
+                duration: 3,
+                y: 5,
+                repeat: -1,
+                yoyo: true,
+                ease: "sine.inOut"
+            });
+        }
+
+        // Start the calculator
+        init();
+    </script>
+</body>
+</html>
